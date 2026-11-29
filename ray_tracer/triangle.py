@@ -1,6 +1,8 @@
 import numpy as np
 from dataclasses import dataclass
+
 from .ray import Ray
+from .geometry.sphere import HitRecord, DEFAULT_T_MIN
 
 
 @dataclass
@@ -8,6 +10,7 @@ class Triangle:
     v0: np.ndarray
     v1: np.ndarray
     v2: np.ndarray
+    material: object = None
 
     def __post_init__(self):
         self.v0 = np.asarray(self.v0, dtype=float)
@@ -29,13 +32,26 @@ class Triangle:
 
         return normal / length
 
-    def intersect(self, ray: Ray, epsilon=1e-8):
+    def hit(
+        self,
+        ray: Ray,
+        t_min: float = DEFAULT_T_MIN,
+        t_max: float = np.inf,
+        epsilon: float = 1e-8
+    ):
+        """
+        Return a HitRecord for the nearest valid intersection, or None.
+
+        Uses the Moller-Trumbore ray-triangle intersection algorithm.
+        """
+
         edge1 = self.v1 - self.v0
         edge2 = self.v2 - self.v0
 
         h = np.cross(ray.direction, edge2)
         a = np.dot(edge1, h)
 
+        # Ray is parallel to the triangle.
         if -epsilon < a < epsilon:
             return None
 
@@ -55,14 +71,18 @@ class Triangle:
 
         t = f * np.dot(edge2, q)
 
-        if t <= epsilon:
+        # Reject intersections outside the permitted distance range.
+        if not (t_min < t < t_max):
             return None
 
-        point = ray.at(t)
+        outward_normal = self.normal()
 
-        return {
-            "t": t,
-            "point": point,
-            "normal": self.normal(),
-            "barycentric": (1.0 - u - v, u, v)
-        }
+        barycentric = (1.0 - u - v, u, v)
+
+        return HitRecord.from_ray(
+            ray,
+            t,
+            outward_normal,
+            material=self.material,
+            barycentric=barycentric
+        )

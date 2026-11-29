@@ -35,7 +35,12 @@ def load_obj(file_path):
                         f"Invalid vertex at line {line_number}"
                     )
 
-                vertex = [float(parts[1]), float(parts[2]), float(parts[3])]
+                vertex = [
+                    float(parts[1]),
+                    float(parts[2]),
+                    float(parts[3])
+                ]
+
                 vertices.append(vertex)
 
             elif command == "f":
@@ -51,8 +56,10 @@ def load_obj(file_path):
 
                     if vertex_index > 0:
                         index = vertex_index - 1
+
                     elif vertex_index < 0:
                         index = len(vertices) + vertex_index
+
                     else:
                         raise ValueError(
                             f"Invalid vertex index at line {line_number}"
@@ -67,6 +74,7 @@ def load_obj(file_path):
 
                 # Convert polygon faces into triangles.
                 for i in range(1, len(face_indices) - 1):
+
                     triangle = Triangle(
                         vertices[face_indices[0]],
                         vertices[face_indices[i]],
