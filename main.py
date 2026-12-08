@@ -1,11 +1,14 @@
 """Render a demo scene: camera -> geometry -> Phong + reflection/refraction -> PNG.
 
 Usage:
-    python main.py                       # 320x240 -> render.png
+    python main.py                                      # regular 2x2 sampling (4 samples/pixel)
+    python main.py --sampling none                      # original one-ray-per-pixel baseline
+    python main.py --sampling jittered --samples 4      # jittered supersampling
+    python main.py --samples 9 --output high_quality.png
     python main.py --width 1280 --height 720 --output final.png
-    python main.py --obj model.obj       # add an OBJ mesh to the scene
-    python main.py --compare             # also write render_1..5 lighting breakdowns
-    python main.py --max-depth 0         # turn off reflection/refraction bounces
+    python main.py --obj model.obj                      # add an OBJ mesh to the scene
+    python main.py --compare                            # lighting breakdown renders
+    python main.py --max-depth 0                        # turn off reflection/refraction bounces
 """
 import argparse
 import time
@@ -19,6 +22,11 @@ from ray_tracer.geometry.sphere import Sphere
 from ray_tracer.materials import Material, PointLight
 from ray_tracer.obj_loader import load_obj
 from ray_tracer.recursive import DEFAULT_MAX_DEPTH, trace_ray
+from ray_tracer.sampling import (
+    DEFAULT_SAMPLE_COUNT,
+    generate_sample_offsets,
+    sample_pixel,
+)
 
 BACKGROUND = np.array([0.08, 0.09, 0.12])
 
@@ -56,12 +64,44 @@ def build_scene(obj_path=None):
     return objects, lights
 
 
-def render(camera, objects, lights, max_depth=DEFAULT_MAX_DEPTH, **lighting_flags):
+def render(camera, objects, lights, max_depth=DEFAULT_MAX_DEPTH,
+           sampling="regular", samples=DEFAULT_SAMPLE_COUNT, seed=0, **lighting_flags):
+    """Render the scene using one of the three supported pixel-sampling modes.
+
+    "none" preserves the original one-ray-per-pixel renderer. "regular" and
+    "jittered" trace `samples` rays inside every pixel and average their RGB
+    values. The default seed makes jittered renders reproducible.
+    """
+    if sampling not in ("none", "regular", "jittered"):
+        raise ValueError("sampling must be 'none', 'regular', or 'jittered'")
+
     image = np.zeros((camera.height, camera.width, 3), dtype=np.float64)
+    rng = np.random.default_rng(seed)
+
+    if sampling == "none":
+        shared_offsets = generate_sample_offsets(1, "none")
+    elif sampling == "regular":
+        # The same evenly-spaced grid is reused for every pixel.
+        shared_offsets = generate_sample_offsets(samples, "regular")
+    else:
+        # A fresh random position is generated inside each grid cell per pixel.
+        shared_offsets = None
+
+    def trace_sample(ray):
+        return trace_ray(ray, objects, lights, max_depth=max_depth,
+                         background=BACKGROUND, **lighting_flags)
+
     for y in range(camera.height):
         for x in range(camera.width):
-            image[y, x] = trace_ray(camera.generate_pixel_ray(x, y), objects, lights,
-                                    max_depth=max_depth, background=BACKGROUND, **lighting_flags)
+            offsets = shared_offsets
+            if sampling == "jittered":
+                offsets = generate_sample_offsets(samples, "jittered", rng)
+            image[y, x] = sample_pixel(
+                camera, x, y, trace_sample,
+                sample_count=(1 if sampling == "none" else samples),
+                method=sampling,
+                sample_offsets=offsets,
+            )
     return image
 
 
@@ -78,6 +118,12 @@ def main():
     parser.add_argument("--output", default="render.png")
     parser.add_argument("--max-depth", type=int, default=DEFAULT_MAX_DEPTH,
                         help="maximum reflection/refraction bounces (0 = Phong only)")
+    parser.add_argument("--sampling", choices=("none", "regular", "jittered"), default="regular",
+                        help="pixel sampling method (default: regular supersampling)")
+    parser.add_argument("--samples", type=int, default=DEFAULT_SAMPLE_COUNT,
+                        help="samples per pixel for regular/jittered methods; use square counts such as 4, 9, 16")
+    parser.add_argument("--seed", type=int, default=0,
+                        help="random seed for reproducible jittered sampling")
     parser.add_argument("--compare", action="store_true", help="also render the five lighting breakdown images")
     args = parser.parse_args()
 
@@ -95,8 +141,11 @@ def main():
 
     for filename, flags in jobs.items():
         start = time.perf_counter()
-        save_png(render(camera, objects, lights, max_depth=args.max_depth, **flags), filename)
-        print(f"Saved {filename} ({args.width}x{args.height}, {time.perf_counter() - start:.1f}s)")
+        save_png(render(camera, objects, lights, max_depth=args.max_depth,
+                        sampling=args.sampling, samples=args.samples, seed=args.seed, **flags), filename)
+        print(f"Saved {filename} ({args.width}x{args.height}, {args.sampling}, "
+              f"{1 if args.sampling == 'none' else args.samples} sample(s)/pixel, "
+              f"{time.perf_counter() - start:.1f}s)")
 
 
 if __name__ == "__main__":
