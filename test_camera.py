@@ -53,6 +53,13 @@ class CameraTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Camera(640, 480, 180, (0, 0, 0), (0, 0, -1))
 
+    def test_camera_looking_straight_down_is_supported(self):
+        camera = Camera(640, 480, 60, (0, 5, 0), (0, 0, 0))
+        ray = camera.generate_ray(320, 240)
+        np.testing.assert_allclose(ray.direction, (0, -1, 0), atol=1e-12)
+        self.assertAlmostEqual(np.linalg.norm(camera.right), 1.0)
+        self.assertAlmostEqual(np.linalg.norm(camera.up), 1.0)
+
     def test_out_of_range_pixel_is_rejected(self):
         with self.assertRaises(IndexError):
             self.camera.generate_pixel_ray(1280, 0)

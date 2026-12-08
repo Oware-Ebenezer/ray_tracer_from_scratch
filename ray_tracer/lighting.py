@@ -30,9 +30,8 @@ def is_in_shadow(hit_point, normal, light_position, scene_objects, bias=SHADOW_B
     shadow_ray = Ray(shadow_origin, shadow_dir)
 
     for obj in scene_objects:
-        hit = obj.intersect(shadow_ray)
         # Only hits strictly between the surface and the light source block the light
-        if hit is not None and 0.0 < hit.t < light_distance:
+        if obj.hit(shadow_ray, t_max=light_distance) is not None:
             return True
 
     return False

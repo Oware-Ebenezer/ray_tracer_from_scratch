@@ -19,10 +19,9 @@ class Camera:
         if target.shape != (3,):
             raise ValueError("Camera target must contain exactly three coordinates (x, y, z).")
         
-        self.forward = normalize(target - self.position)
-        self.right = normalize(np.cross(self.forward, world_up))
-        self.up = normalize(np.cross(self.right, self.forward))
-        
+        self.forward = normalize(target - self.position)  # raises if target == position
+        world_up = normalize(world_up)
+
         # Avoid a zero cross product by checking if forward and world_up are parallel
         if abs(np.dot(self.forward, world_up)) > 0.999:
             world_up = vec(0.0, 0.0, 1.0)  # Use a different up vector if they are parallel
