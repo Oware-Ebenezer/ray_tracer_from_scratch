@@ -62,13 +62,22 @@ def schlick(cos_i, n1, n2):
 
 def closest_hit(ray, objects):
     """Return the nearest HitRecord along the ray, or None."""
+
+    # Use the BVH accelerator when one is provided.
+    if callable(getattr(objects, "hit", None)):
+        return objects.hit(ray)
+
+    # Otherwise, use the original brute-force approach.
     nearest = None
     t_max = np.inf
+
     for obj in objects:
         hit = obj.hit(ray, t_max=t_max)
+
         if hit is not None:
             nearest = hit
-            t_max = hit.t  # only accept closer hits from now on
+            t_max = hit.t
+
     return nearest
 
 

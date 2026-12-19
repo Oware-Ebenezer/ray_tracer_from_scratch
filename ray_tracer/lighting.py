@@ -16,26 +16,33 @@ def _normalize(vec):
 def is_in_shadow(hit_point, normal, light_position, scene_objects, bias=SHADOW_BIAS):
     """
     Cast a shadow ray from hit_point toward light_position.
-    Returns True if any object in scene_objects blocks the light.
+    Returns True if any object blocks the light.
     """
-    # Offset ray origin slightly along the surface normal to avoid shadow acne
+
     shadow_origin = hit_point + normal * bias
 
     to_light = light_position - shadow_origin
     light_distance = np.linalg.norm(to_light)
+
     if light_distance <= 0:
         return False
 
     shadow_dir = to_light / light_distance
     shadow_ray = Ray(shadow_origin, shadow_dir)
 
+    # Use the BVH accelerator if available.
+    if callable(getattr(scene_objects, "any_hit", None)):
+        return scene_objects.any_hit(
+            shadow_ray,
+            t_max=light_distance
+        )
+
+    # Otherwise, use the original brute-force approach.
     for obj in scene_objects:
-        # Only hits strictly between the surface and the light source block the light
         if obj.hit(shadow_ray, t_max=light_distance) is not None:
             return True
 
     return False
-
 
 def compute_phong_lighting(
     hit_point,

@@ -7,6 +7,8 @@ plane.py imports HitRecord from this file.
 from dataclasses import dataclass
 import numpy as np
 
+from ray_tracer.acceleration.aabb import AABB
+
 
 @dataclass
 class HitRecord:
@@ -79,6 +81,16 @@ class Sphere:
         self.center = center
         self.radius = float(radius)
         self.material = material
+
+    def bounding_box(self):
+        """Return the axis-aligned bounding box surrounding the sphere."""
+
+        radius_vector = np.array([self.radius] * 3)
+
+        return AABB(
+            self.center - radius_vector,
+            self.center + radius_vector
+        )
 
     def hit(self, ray, t_min: float = DEFAULT_T_MIN, t_max: float = np.inf):
         """Return a HitRecord for the nearest valid hit, or None."""
