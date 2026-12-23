@@ -11,3 +11,7 @@ venv/
 .vscode/
 .idea/
 .DS_Store
+
+# Render working files (commit the final PNG and animation.mp4, not these)
+renders/preview*.png
+renders/animation/

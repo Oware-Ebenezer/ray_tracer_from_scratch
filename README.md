@@ -62,16 +62,62 @@ python main.py --max-depth 0                       # Phong only, no reflection/r
 python main.py --obj path/to/model.obj             # add an OBJ mesh to the scene
 python main.py --compare                           # also write the 5 lighting-breakdown renders
 python main.py --width 1280 --height 720 --output final.png
+python main.py --workers 4                         # render on 4 CPU cores
 ```
 
 Run `python main.py --help` for every option.
 
-**Render time:** rendering is pure Python and runs on one CPU core. A 160×90 image takes about 3 s at 1 sample/pixel and 10 s at 4 samples/pixel on a typical laptop. A 1280×720 frame is 64× more pixels. Iterate at low resolution and use Google Colab for final renders if needed.
+### Final scene: "Afternoon on the Kitchen Table"
+
+A Ghanaian still life built to show every required feature together (`scenes/final_scene.py`):
+
+| Object | Built from | Demonstrates |
+|---|---|---|
+| Wooden table, mud-plaster wall | 2 planes | Plane intersection, hard shadows |
+| Calabash, oranges, kola nuts | Spheres | Phong diffuse + specular |
+| Polished brass ball (like Akan brass goldweights) | Sphere, `reflectivity=0.75` | Recursive mirror reflection |
+| Glass ball | Sphere, `transparency=0.92`, `refractive_index=1.5` | Refraction, Fresnel, total internal reflection |
+| Djembe drum | `assets/djembe.obj`, 192 triangles | OBJ mesh, Möller–Trumbore, BVH |
+| Window sun, cool fill, back light | 3 point lights | Several lights and shadows |
+
+```bash
+python render_final.py --preview       # 320x180 quick look -> renders/preview.png
+python render_final.py                 # 1280x720, 4 samples/pixel -> renders/final_1280x720.png
+python animate.py                      # 48 frames, 640x360 -> renders/animation/ + renders/animation.mp4
+```
+
+The animation orbits the camera from −20° to +20° around the table, so the reflections and the refracted image change. Frames that already exist are skipped, so a stopped run can be restarted. `--start`/`--end` split the frames between machines (e.g. Colab). FFmpeg joins the frames into the video.
+
+**Class activity:** classmates choose colours and materials with `--set` and see a preview in under a minute:
+
+```bash
+python render_final.py --preview --set orange.base_color=0.2,0.7,0.2 --set wall.base_color=0.3,0.5,0.8
+python render_final.py --preview --set calabash.reflectivity=0.6
+```
+
+Material names and fields are listed in `MATERIALS` in `scenes/final_scene.py`.
+
+The djembe mesh was made by the group: `python tools/make_djembe.py` regenerates `assets/djembe.obj` by spinning the drum's outline around the Y axis. No third-party assets are used.
+
+**Render time:** rendering is pure Python. `--workers` (default: all CPU threads for `render_final.py` and `animate.py`, 1 for `main.py`) renders rows in parallel processes and gives the same image for any worker count. Measured on a 2-core/4-thread Intel i3-6006U:
+
+| Render | Time |
+|---|---|
+| Final scene 160×90, 1 sample/pixel, 1 worker | 21.4 s |
+| Final scene 160×90, 1 sample/pixel, 4 workers | 11.7 s |
+| Final scene preview 320×180, 1 sample/pixel, 4 workers | ~50 s |
+| Final scene 1280×720, 4 samples/pixel (estimate) | ~55 min |
+| 48-frame animation 640×360, 1 sample/pixel (estimate) | ~2.5–3 h |
+
+Iterate at low resolution, and use Google Colab or a faster machine for the final renders if needed.
 
 ### Other scripts
 
 | Script | What it does | Output |
 |---|---|---|
+| `render_final.py` | Final scene; `--preview` for a quick look, `--set` to restyle materials | `renders/final_<W>x<H>.png`, `renders/preview.png` |
+| `animate.py` | 48-frame camera orbit of the final scene, then MP4 with FFmpeg | `renders/animation/frame_*.png`, `renders/animation.mp4` |
+| `tools/make_djembe.py` | Regenerates the djembe drum mesh | `assets/djembe.obj` |
 | `camera_check.py` | Prints camera basis vectors and sample pixel rays | terminal |
 | `reflection_demo.py` | Mirror + glass spheres at several max depths (`--depths 0 1 5`) | `reflection_depth_*.png`, `reflection_comparison.png` |
 | `sampling_comparison.py` | Renders and times none / regular / jittered sampling on the same scene | `sampling_results/` (images + CSV) |
@@ -82,7 +128,7 @@ Run `python main.py --help` for every option.
 
 ## Running the tests
 
-Either runner finds all 109 tests:
+Either runner finds all 129 tests:
 
 ```bash
 python -m pytest
@@ -99,7 +145,13 @@ Run the full suite after every merge into `main`.
 
 ```
 ray_tracer_from_scratch/
-├── main.py                    # Entry point: scene, render loop, PNG output
+├── main.py                    # Demo scene used by the lighting/sampling evidence
+├── render_final.py            # Final 1280x720 scene render                 (Member 8)
+├── animate.py                 # 48-frame animation + MP4                    (Member 8)
+├── scenes/final_scene.py      # Final scene objects, materials, lights, camera (Member 8)
+├── assets/djembe.obj          # Drum mesh made by the group
+├── tools/make_djembe.py       # Generates assets/djembe.obj
+├── renders/                   # Final render and animation output
 ├── ray_tracer/                # The renderer package
 │   ├── vectors.py             # vec(), normalize()
 │   ├── ray.py                 # Ray(origin, direction), ray.at(t)
@@ -113,7 +165,8 @@ ray_tracer_from_scratch/
 │   ├── lighting.py            # Phong shading, shadow rays               (Member 4)
 │   ├── recursive.py           # trace_ray(): reflection, refraction      (Member 5)
 │   ├── sampling.py            # Regular / jittered supersampling         (Member 6)
-│   └── acceleration/          # AABB, BVH, SceneAccelerator              (Member 7)
+│   ├── acceleration/          # AABB, BVH, SceneAccelerator              (Member 7)
+│   └── renderer.py            # render(): the one render loop, parallel   (Member 8)
 ├── test_*.py                  # Tests (more live next to their modules in ray_tracer/)
 ├── reflection_demo.py, sampling_comparison.py, benchmark_bvh.py, plot_bvh_results.py, camera_check.py
 ├── render*.png, bvh_*.png     # Evidence renders and benchmark charts
@@ -190,8 +243,12 @@ camera.generate_ray(fx, fy)              # ray through any sub-pixel position (u
 scene = SceneAccelerator(objects)        # build the BVH once, pass it wherever a list is accepted
 trace_ray(ray, scene, lights, depth=0, max_depth=5, background=...) -> RGB
 sample_pixel(camera, x, y, trace_function, sample_count=4, method="regular") -> RGB
-render(camera, scene, lights, sampling="regular", samples=4, ...) -> (H, W, 3) image   # main.py
+render(camera, scene, lights, sampling="regular", samples=4, seed=0,
+       background=..., workers=1) -> (H, W, 3) image       # ray_tracer/renderer.py
+save_png(image, path)
 ```
+
+Every script renders through `ray_tracer/renderer.py` (`main.py`, `sampling_comparison.py`, `render_final.py`, `animate.py`), so there is one render loop. Jittered sampling uses a random generator seeded from `(seed, row)`, so images are reproducible and identical for any `workers` value.
 
 `trace_ray`, `is_in_shadow` and `closest_hit` accept a plain list of objects **or** a `SceneAccelerator`, so acceleration can be switched off for comparisons.
 
@@ -221,7 +278,7 @@ Reuse these constants rather than adding new tolerances.
 | Recursive reflection and refraction with max depth | `recursive.py` | `test_recursive.py`, `reflection_demo.py` |
 | Regular and jittered supersampling with timings | `sampling.py` | `test_sampling.py`, `sampling_comparison.py` |
 | BVH acceleration with measured speed-up | `acceleration/` | `acceleration/test_*.py`, `benchmark_results.csv`, `bvh_*.png` |
-| Final 1280×720 scene and 48-frame animation | — | *in progress (Member 8)* |
+| Final 1280×720 scene and 48-frame animation | `scenes/final_scene.py`, `render_final.py`, `animate.py` | `test_final_scene.py`, `test_renderer.py`, `renders/` |
 
 **BVH result:** on 600 spheres × 1000 rays the BVH averaged **0.21 s vs 3.08 s** brute force, a **14.6× speed-up**. It ran 7,784 primitive tests instead of 600,000 (`benchmark_results.csv`).
 

@@ -9,13 +9,13 @@ Usage:
     python main.py --obj model.obj                      # add an OBJ mesh to the scene
     python main.py --compare                            # lighting breakdown renders
     python main.py --max-depth 0                        # turn off reflection/refraction bounces
+    python main.py --workers 4                          # render on 4 CPU cores
 """
 
 import argparse
 import time
 
 import numpy as np
-from PIL import Image
 
 from ray_tracer.acceleration.scene_accelerator import SceneAccelerator
 from ray_tracer.camera import Camera
@@ -23,12 +23,9 @@ from ray_tracer.geometry.plane import Plane
 from ray_tracer.geometry.sphere import Sphere
 from ray_tracer.materials import Material, PointLight
 from ray_tracer.obj_loader import load_obj
-from ray_tracer.recursive import DEFAULT_MAX_DEPTH, trace_ray
-from ray_tracer.sampling import (
-    DEFAULT_SAMPLE_COUNT,
-    generate_sample_offsets,
-    sample_pixel,
-)
+from ray_tracer.recursive import DEFAULT_MAX_DEPTH
+from ray_tracer.renderer import render as shared_render, save_png
+from ray_tracer.sampling import DEFAULT_SAMPLE_COUNT
 
 BACKGROUND = np.array([0.08, 0.09, 0.12])
 
@@ -129,64 +126,26 @@ def render(
     sampling="regular",
     samples=DEFAULT_SAMPLE_COUNT,
     seed=0,
+    workers=1,
     **lighting_flags,
 ):
-    """Render the scene using one of the three supported pixel-sampling modes.
+    """Render this demo scene with the shared renderer (ray_tracer/renderer.py).
 
-    "none" preserves the original one-ray-per-pixel renderer. "regular" and
-    "jittered" trace multiple rays inside every pixel and average their RGB
-    values. The default seed makes jittered renders reproducible.
+    "none" is one ray per pixel; "regular" and "jittered" average several rays
+    inside every pixel. The seed makes jittered renders reproducible.
     """
-
-    if sampling not in ("none", "regular", "jittered"):
-        raise ValueError("sampling must be 'none', 'regular', or 'jittered'")
-
-    image = np.zeros((camera.height, camera.width, 3), dtype=np.float64)
-    rng = np.random.default_rng(seed)
-
-    if sampling == "none":
-        shared_offsets = generate_sample_offsets(1, "none")
-
-    elif sampling == "regular":
-        shared_offsets = generate_sample_offsets(samples, "regular")
-
-    else:
-        shared_offsets = None
-
-    def trace_sample(ray):
-        return trace_ray(
-            ray,
-            objects,
-            lights,
-            max_depth=max_depth,
-            background=BACKGROUND,
-            **lighting_flags,
-        )
-
-    for y in range(camera.height):
-        for x in range(camera.width):
-            offsets = shared_offsets
-
-            if sampling == "jittered":
-                offsets = generate_sample_offsets(samples, "jittered", rng)
-
-            image[y, x] = sample_pixel(
-                camera,
-                x,
-                y,
-                trace_sample,
-                sample_count=(1 if sampling == "none" else samples),
-                method=sampling,
-                sample_offsets=offsets,
-            )
-
-    return image
-
-
-def save_png(image, path):
-    Image.fromarray(
-        (np.clip(image, 0.0, 1.0) * 255 + 0.5).astype(np.uint8)
-    ).save(path)
+    return shared_render(
+        camera,
+        objects,
+        lights,
+        max_depth=max_depth,
+        sampling=sampling,
+        samples=samples,
+        seed=seed,
+        background=BACKGROUND,
+        workers=workers,
+        **lighting_flags,
+    )
 
 
 def main():
@@ -235,6 +194,13 @@ def main():
     )
 
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="parallel processes (e.g. 4 on a 4-core machine)",
+    )
+
+    parser.add_argument(
         "--compare",
         action="store_true",
         help="also render the five lighting breakdown images",
@@ -270,6 +236,7 @@ def main():
             sampling=args.sampling,
             samples=args.samples,
             seed=args.seed,
+            workers=args.workers,
             **flags,
         )
 
