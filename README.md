@@ -1,33 +1,241 @@
-# Ray Tracer — Camera Component
+# Ray Tracer from Scratch
 
-## Run this command in your terminal: pip install -r requirements.txt
-This package implements only the camera/ray-generation portion of the assignment:
-- Camera position and viewing direction
-- Vertical field of view
-- Image aspect ratio
-- Camera basis vectors (forward, right, up)
-- Ray generation through pixel centres
-- Unit-length ray directions
+CSSD 315 Computer Graphics, Brief 19: a group project by eight members.
 
-Install NumPy, then run the tests:
+A ray tracer written in Python and NumPy. It renders spheres, planes and OBJ triangle meshes with Phong lighting, hard shadows from several lights, mirror reflection, glass refraction, anti-aliasing and BVH acceleration.
+
+![Demo render](render.png)
+
+---
+
+## Contents
+
+1. [Setup](#setup)
+2. [Running the renderer](#running-the-renderer)
+3. [Running the tests](#running-the-tests)
+4. [Project structure](#project-structure)
+5. [Shared conventions and interfaces](#shared-conventions-and-interfaces)
+6. [Features and evidence](#features-and-evidence)
+7. [Contributing](#contributing)
+
+---
+
+## Setup
+
+Requires **Python 3.10+**.
+
+Create a virtual environment so the project's packages don't mix with your system Python. On Ubuntu/Debian, `pip install` outside a virtual environment fails with `externally-managed-environment`.
+
+**Linux / macOS**
 
 ```bash
-pip install numpy
-python -m unittest -v
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-Use the camera in the renderer:
+On Ubuntu, if `python3 -m venv` fails with "ensurepip is not available", first run `sudo apt install python3-venv` (or `python3.X-venv` for your Python version).
+
+**Windows (PowerShell)**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or call `.venv\Scripts\python.exe` directly.
+
+Activate the environment every time you open a new terminal. `.venv/` is in `.gitignore`; never commit it.
+
+---
+
+## Running the renderer
+
+All commands are run from the project root.
+
+```bash
+python main.py                                     # 320x240, regular 2x2 supersampling -> render.png
+python main.py --sampling none                     # one ray per pixel (fastest)
+python main.py --sampling jittered --samples 9     # jittered 3x3 supersampling
+python main.py --max-depth 0                       # Phong only, no reflection/refraction bounces
+python main.py --obj path/to/model.obj             # add an OBJ mesh to the scene
+python main.py --compare                           # also write the 5 lighting-breakdown renders
+python main.py --width 1280 --height 720 --output final.png
+```
+
+Run `python main.py --help` for every option.
+
+**Render time:** rendering is pure Python and runs on one CPU core. A 160×90 image takes about 3 s at 1 sample/pixel and 10 s at 4 samples/pixel on a typical laptop. A 1280×720 frame is 64× more pixels. Iterate at low resolution and use Google Colab for final renders if needed.
+
+### Other scripts
+
+| Script | What it does | Output |
+|---|---|---|
+| `camera_check.py` | Prints camera basis vectors and sample pixel rays | terminal |
+| `reflection_demo.py` | Mirror + glass spheres at several max depths (`--depths 0 1 5`) | `reflection_depth_*.png`, `reflection_comparison.png` |
+| `sampling_comparison.py` | Renders and times none / regular / jittered sampling on the same scene | `sampling_results/` (images + CSV) |
+| `benchmark_bvh.py` | Times brute force vs. BVH on 600 spheres × 1000 rays | `benchmark_results.csv` |
+| `plot_bvh_results.py` | Plots the benchmark CSV | `bvh_execution_time.png`, `bvh_primitive_tests.png`, `bvh_speedup.png` |
+
+---
+
+## Running the tests
+
+Either runner finds all 109 tests:
+
+```bash
+python -m pytest
+python -m unittest discover
+```
+
+Run a single file with, for example, `python -m pytest test_camera.py -v`.
+
+Run the full suite after every merge into `main`.
+
+---
+
+## Project structure
+
+```
+ray_tracer_from_scratch/
+├── main.py                    # Entry point: scene, render loop, PNG output
+├── ray_tracer/                # The renderer package
+│   ├── vectors.py             # vec(), normalize()
+│   ├── ray.py                 # Ray(origin, direction), ray.at(t)
+│   ├── camera.py              # Camera, primary ray generation           (Member 1)
+│   ├── geometry/
+│   │   ├── sphere.py          # Sphere + the shared HitRecord class      (Member 2)
+│   │   └── plane.py           # Infinite plane                           (Member 2)
+│   ├── triangle.py            # Möller–Trumbore triangle                 (Member 3)
+│   ├── obj_loader.py          # OBJ file -> list of Triangle             (Member 3)
+│   ├── materials.py           # Material, PointLight                     (Member 4)
+│   ├── lighting.py            # Phong shading, shadow rays               (Member 4)
+│   ├── recursive.py           # trace_ray(): reflection, refraction      (Member 5)
+│   ├── sampling.py            # Regular / jittered supersampling         (Member 6)
+│   └── acceleration/          # AABB, BVH, SceneAccelerator              (Member 7)
+├── test_*.py                  # Tests (more live next to their modules in ray_tracer/)
+├── reflection_demo.py, sampling_comparison.py, benchmark_bvh.py, plot_bvh_results.py, camera_check.py
+├── render*.png, bvh_*.png     # Evidence renders and benchmark charts
+├── INTEGRATION.md             # Detailed camera hand-off notes
+└── requirements.txt
+```
+
+---
+
+## Shared conventions and interfaces
+
+Every module follows these agreements (section 4 of the group work plan). Discuss changes with the group first, then update this section.
+
+### Vectors, colours and coordinates
+
+| Item | Convention |
+|---|---|
+| Vectors | NumPy `float` arrays of shape `(3,)`. Build with `vec(x, y, z)`; normalise with `normalize(v)` (raises on a zero vector). |
+| Colours | RGB NumPy arrays of shape `(3,)`, each channel in **0.0–1.0**. Converted to 0–255 only when saving a PNG. |
+| World axes | Right-handed. **+Y is up.** The default camera looks down **−Z**. |
+| Image axes | Pixel `(0, 0)` is the **top-left**. x increases to the right and y increases downward. |
+| Triangle winding | Counter-clockwise `v0 → v1 → v2` seen from the front. The outward normal is `normalize((v1 − v0) × (v2 − v0))`. |
+
+### Ray (`ray_tracer/ray.py`)
 
 ```python
-camera = Camera(
-    width=1280,
-    height=720,
-    vertical_fov_degrees=60,
-    position=(0, 0, 0),
-    target=(0, 0, -1),
-)
-
-ray = camera.generate_pixel_ray(100, 50)
+Ray(origin: np.ndarray, direction: np.ndarray)
+ray.at(t)  # -> origin + t * direction
 ```
 
-The renderer should call `generate_pixel_ray(x, y)` once for every pixel.
+`direction` should be unit length. The camera and all secondary rays normalise it.
+
+### HitRecord (`ray_tracer/geometry/sphere.py`)
+
+Every `hit()` method returns a `HitRecord` for a hit and **`None` for a miss**.
+
+| Field | Meaning |
+|---|---|
+| `t` | Distance along the ray to the hit |
+| `point` | World-space hit position |
+| `normal` | Unit normal, **always facing against the incoming ray** |
+| `front_face` | `True` if the ray hit the outside, `False` if it hit from inside |
+| `material` | The hit object's `Material` |
+| `barycentric` | `(1 − u − v, u, v)` weights of `v0, v1, v2` for triangles, otherwise `None` |
+
+Build one with `HitRecord.from_ray(ray, t, outward_normal, material)`, which sets `front_face` and flips the normal for you.
+
+### Geometry objects
+
+Every scene object provides:
+
+```python
+obj.hit(ray, t_min=1e-4, t_max=np.inf) -> HitRecord | None
+obj.bounding_box() -> AABB        # optional: objects without it (e.g. Plane) skip the BVH
+```
+
+### Material and lights (`ray_tracer/materials.py`)
+
+```python
+Material(base_color=(1, 1, 1), ambient=0.1, diffuse=0.7, specular=0.2, shininess=32.0,
+         reflectivity=0.0, transparency=0.0, refractive_index=1.0)
+PointLight(position, color=(1, 1, 1), intensity=1.0)
+```
+
+A mirror has `reflectivity > 0`. Glass has `transparency > 0` and `refractive_index` set (e.g. 1.5). The local Phong colour is weighted by `1 − reflectivity − transparency`.
+
+### Renderer functions
+
+```python
+camera = Camera(width, height, vertical_fov_degrees, position, target, world_up=(0, 1, 0))
+camera.generate_pixel_ray(x, y)          # ray through the centre of integer pixel (x, y)
+camera.generate_ray(fx, fy)              # ray through any sub-pixel position (used by sampling)
+
+scene = SceneAccelerator(objects)        # build the BVH once, pass it wherever a list is accepted
+trace_ray(ray, scene, lights, depth=0, max_depth=5, background=...) -> RGB
+sample_pixel(camera, x, y, trace_function, sample_count=4, method="regular") -> RGB
+render(camera, scene, lights, sampling="regular", samples=4, ...) -> (H, W, 3) image   # main.py
+```
+
+`trace_ray`, `is_in_shadow` and `closest_hit` accept a plain list of objects **or** a `SceneAccelerator`, so acceleration can be switched off for comparisons.
+
+### Numerical tolerances
+
+| Constant | Value | Where | Purpose |
+|---|---|---|---|
+| `DEFAULT_T_MIN` | `1e-4` | `geometry/sphere.py` | Smallest accepted hit distance |
+| `SHADOW_BIAS` | `1e-4` | `lighting.py` | Shadow-ray origin offset along the normal |
+| `SECONDARY_BIAS` | `1e-4` | `recursive.py` | Reflection/refraction ray origin offset |
+| `PARALLEL_EPSILON` | `1e-8` | `geometry/plane.py` | Ray treated as parallel to a plane |
+| `DEFAULT_MAX_DEPTH` | `5` | `recursive.py` | Maximum reflection/refraction bounces |
+| `DEFAULT_SAMPLE_COUNT` | `4` | `sampling.py` | Samples per pixel (must be a perfect square) |
+
+Reuse these constants rather than adding new tolerances.
+
+---
+
+## Features and evidence
+
+| Required feature | Module | Evidence |
+|---|---|---|
+| Camera, FOV, aspect ratio, one ray per pixel | `camera.py` | `test_camera.py`, `camera_check.py` |
+| Sphere and plane intersection | `geometry/` | `geometry/test_sphere.py`, `geometry/test_plane.py` |
+| Möller–Trumbore triangles, OBJ meshes | `triangle.py`, `obj_loader.py` | `test_triangle.py`, `test_obj_loader.py` |
+| Phong lighting, shadow rays, several lights | `lighting.py`, `materials.py` | `test_lighting.py`, `render_1_ambient.png` … `render_5_phong_with_shadows.png` |
+| Recursive reflection and refraction with max depth | `recursive.py` | `test_recursive.py`, `reflection_demo.py` |
+| Regular and jittered supersampling with timings | `sampling.py` | `test_sampling.py`, `sampling_comparison.py` |
+| BVH acceleration with measured speed-up | `acceleration/` | `acceleration/test_*.py`, `benchmark_results.csv`, `bvh_*.png` |
+| Final 1280×720 scene and 48-frame animation | — | *in progress (Member 8)* |
+
+**BVH result:** on 600 spheres × 1000 rays the BVH averaged **0.21 s vs 3.08 s** brute force, a **14.6× speed-up**. It ran 7,784 primitive tests instead of 600,000 (`benchmark_results.csv`).
+
+---
+
+## Contributing
+
+1. Never commit straight to `main`. Create a feature branch:
+   ```bash
+   git switch main && git pull
+   git switch -c feature/<short-name>
+   ```
+2. Commit often with clear messages. Every member needs visible commits.
+3. Run `python -m pytest` before you push.
+4. Push and open a pull request into `main`. Member 8 reviews and merges.
+5. Don't edit another member's module without asking them first. If a shared interface must change, update the **Shared conventions** section in the same pull request.
+6. Don't commit `.venv/`, `__pycache__/` or large temporary renders. `.gitignore` covers the first two.
