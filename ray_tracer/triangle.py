@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from .ray import Ray
 from .geometry.sphere import HitRecord, DEFAULT_T_MIN
+from .acceleration.aabb import AABB
 
 
 @dataclass
@@ -32,6 +33,27 @@ class Triangle:
 
         return normal / length
 
+    def bounding_box(self):
+        """Return the axis-aligned bounding box surrounding the triangle."""
+
+        minimum = np.minimum(
+            np.minimum(self.v0, self.v1),
+            self.v2
+        )
+
+        maximum = np.maximum(
+            np.maximum(self.v0, self.v1),
+            self.v2
+        )
+
+        # Add a small padding to prevent zero-width dimensions.
+        padding = np.full(3, 1e-6)
+
+        return AABB(
+            minimum - padding,
+            maximum + padding
+        )
+
     def hit(
         self,
         ray: Ray,
@@ -51,7 +73,6 @@ class Triangle:
         h = np.cross(ray.direction, edge2)
         a = np.dot(edge1, h)
 
-        # Ray is parallel to the triangle.
         if -epsilon < a < epsilon:
             return None
 
@@ -71,7 +92,6 @@ class Triangle:
 
         t = f * np.dot(edge2, q)
 
-        # Reject intersections outside the permitted distance range.
         if not (t_min < t < t_max):
             return None
 
