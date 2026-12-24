@@ -1,0 +1,4 @@
+method,samples_per_pixel,width,height,max_depth,seed,render_seconds,python_version,machine,processor
+none,1,160,120,5,2026,2.983662,3.14.4,Linux-7.0.0-48-generic-x86_64-with-glibc2.43,not reported
+regular,4,160,120,5,2026,11.942184,3.14.4,Linux-7.0.0-48-generic-x86_64-with-glibc2.43,not reported
+jittered,4,160,120,5,2026,12.471844,3.14.4,Linux-7.0.0-48-generic-x86_64-with-glibc2.43,not reported

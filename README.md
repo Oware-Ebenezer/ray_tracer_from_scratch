@@ -274,9 +274,9 @@ Reuse these constants rather than adding new tolerances.
 | Camera, FOV, aspect ratio, one ray per pixel | `camera.py` | `test_camera.py`, `camera_check.py` |
 | Sphere and plane intersection | `geometry/` | `geometry/test_sphere.py`, `geometry/test_plane.py` |
 | Möller–Trumbore triangles, OBJ meshes | `triangle.py`, `obj_loader.py` | `test_triangle.py`, `test_obj_loader.py` |
-| Phong lighting, shadow rays, several lights | `lighting.py`, `materials.py` | `test_lighting.py`, `render_1_ambient.png` … `render_5_phong_with_shadows.png` |
-| Recursive reflection and refraction with max depth | `recursive.py` | `test_recursive.py`, `reflection_demo.py` |
-| Regular and jittered supersampling with timings | `sampling.py` | `test_sampling.py`, `sampling_comparison.py` |
+| Phong lighting, shadow rays, several lights | `lighting.py`, `materials.py` | `test_lighting.py`, `render_1_ambient.png` … `render_5_phong_with_shadows.png`, `renders/lighting_breakdown.png` |
+| Recursive reflection and refraction with max depth | `recursive.py` | `test_recursive.py`, `reflection_demo.py`, `renders/reflection_comparison.png` |
+| Regular and jittered supersampling with timings | `sampling.py` | `test_sampling.py`, `sampling_comparison.py`, `renders/sampling_comparison.png`, `renders/sampling_timings.csv` |
 | BVH acceleration with measured speed-up | `acceleration/` | `acceleration/test_*.py`, `benchmark_results.csv`, `bvh_*.png` |
 | Final 1280×720 scene and 48-frame animation | `scenes/final_scene.py`, `render_final.py`, `animate.py` | `test_final_scene.py`, `test_renderer.py`, `renders/` |
 
