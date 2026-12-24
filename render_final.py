@@ -10,6 +10,10 @@ Class activity: classmates pick colours and materials with --set (repeatable):
     python render_final.py --preview --set orange.base_color=0.2,0.7,0.2
     python render_final.py --preview --set calabash.reflectivity=0.6 --set wall.base_color=0.3,0.5,0.8
 Material names and fields are listed in scenes/final_scene.py (MATERIALS).
+
+Hang a photo in a frame on the back wall (it also shows in the brass and glass balls):
+    python render_final.py --preview --photo my_photo.jpg
+To upload the photo from a phone instead, run:  python phone_upload.py
 """
 
 import argparse
@@ -80,7 +84,10 @@ def main():
     parser.add_argument("--preview", action="store_true",
                         help="quick 320x180 render, 1 sample/pixel")
     parser.add_argument("--output", help="PNG path (default: renders/final_<W>x<H>.png)")
+    parser.add_argument("--photo", type=Path, help="image file to hang in a frame on the back wall")
     args = parser.parse_args()
+    if args.photo is not None and not args.photo.is_file():
+        parser.error(f"photo not found: {args.photo}")
 
     if args.preview:
         args.width, args.height, args.sampling = 320, 180, "none"
@@ -89,7 +96,10 @@ def main():
     ))
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    objects, lights = build_final_scene(overrides_from(args.settings))
+    try:
+        objects, lights = build_final_scene(overrides_from(args.settings), photo=args.photo)
+    except (OSError, ValueError) as error:   # Pillow raises OSError for files it cannot read
+        parser.error(f"cannot use photo {args.photo}: {error}")
     scene = SceneAccelerator(objects)
     camera = make_camera(args.width, args.height, args.orbit)
     samples = 1 if args.sampling == "none" else args.samples

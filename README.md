@@ -97,6 +97,20 @@ python render_final.py --preview --set calabash.reflectivity=0.6
 
 Material names and fields are listed in `MATERIALS` in `scenes/final_scene.py`.
 
+**Your photo on the wall:** `--photo` hangs any image in a wooden frame on the back wall. The photo is texture-mapped with bilinear filtering, lit by the three lights, and seen in the brass ball and the polished table:
+
+```bash
+python render_final.py --preview --photo my_photo.jpg
+python render_final.py --preview --photo my_photo.jpg --set photo.specular=0.6 --set frame.base_color=0.8,0.7,0.2
+```
+
+**From a phone:** run `python phone_upload.py`, then open the link it prints on a phone on the same Wi-Fi. Pick or take a photo, choose Quick (320×180, about 1 minute) or Sharper (640×360, about 3 minutes), and the page shows the render when it is ready, with a link to save it.
+- The link contains a random key, so only people you show it to can upload.
+- The server is only reachable on the local network while it runs; stop it with Ctrl+C.
+- Photos are shrunk and re-saved without their metadata (such as GPS location) in `renders/phone/`, which Git ignores.
+- `pip install qrcode` makes it print a QR code as well as the link.
+- If the phone can't connect, the laptop's firewall may be blocking the port, for example `sudo ufw allow 8000/tcp` on Ubuntu.
+
 The djembe mesh was made by the group: `python tools/make_djembe.py` regenerates `assets/djembe.obj` by spinning the drum's outline around the Y axis. No third-party assets are used.
 
 **Render time:** rendering is pure Python. `--workers` (default: all CPU threads for `render_final.py` and `animate.py`, 1 for `main.py`) renders rows in parallel processes and gives the same image for any worker count. Measured on a 2-core/4-thread Intel i3-6006U:
@@ -118,6 +132,7 @@ Iterate at low resolution, and use Google Colab or a faster machine for the fina
 | `render_final.py` | Final scene; `--preview` for a quick look, `--set` to restyle materials | `renders/final_<W>x<H>.png`, `renders/preview.png` |
 | `animate.py` | 48-frame camera orbit of the final scene, then MP4 with FFmpeg | `renders/animation/frame_*.png`, `renders/animation.mp4` |
 | `tools/make_djembe.py` | Regenerates the djembe drum mesh | `assets/djembe.obj` |
+| `phone_upload.py` | Web page for phones: upload a photo, get the scene rendered with it on the wall | `renders/phone/` |
 | `camera_check.py` | Prints camera basis vectors and sample pixel rays | terminal |
 | `reflection_demo.py` | Mirror + glass spheres at several max depths (`--depths 0 1 5`) | `reflection_depth_*.png`, `reflection_comparison.png` |
 | `sampling_comparison.py` | Renders and times none / regular / jittered sampling on the same scene | `sampling_results/` (images + CSV) |
@@ -128,7 +143,7 @@ Iterate at low resolution, and use Google Colab or a faster machine for the fina
 
 ## Running the tests
 
-Either runner finds all 129 tests:
+Either runner finds all 157 tests:
 
 ```bash
 python -m pytest
@@ -148,6 +163,7 @@ ray_tracer_from_scratch/
 ├── main.py                    # Demo scene used by the lighting/sampling evidence
 ├── render_final.py            # Final 1280x720 scene render                 (Member 8)
 ├── animate.py                 # 48-frame animation + MP4                    (Member 8)
+├── phone_upload.py            # Phone photo upload page for the class activity (Member 8)
 ├── scenes/final_scene.py      # Final scene objects, materials, lights, camera (Member 8)
 ├── assets/djembe.obj          # Drum mesh made by the group
 ├── tools/make_djembe.py       # Generates assets/djembe.obj
@@ -158,7 +174,8 @@ ray_tracer_from_scratch/
 │   ├── camera.py              # Camera, primary ray generation           (Member 1)
 │   ├── geometry/
 │   │   ├── sphere.py          # Sphere + the shared HitRecord class      (Member 2)
-│   │   └── plane.py           # Infinite plane                           (Member 2)
+│   │   ├── plane.py           # Infinite plane                           (Member 2)
+│   │   └── picture.py         # ImageTexture + framed PicturePanel       (Member 8)
 │   ├── triangle.py            # Möller–Trumbore triangle                 (Member 3)
 │   ├── obj_loader.py          # OBJ file -> list of Triangle             (Member 3)
 │   ├── materials.py           # Material, PointLight                     (Member 4)
@@ -279,6 +296,7 @@ Reuse these constants rather than adding new tolerances.
 | Regular and jittered supersampling with timings | `sampling.py` | `test_sampling.py`, `sampling_comparison.py`, `renders/sampling_comparison.png`, `renders/sampling_timings.csv` |
 | BVH acceleration with measured speed-up | `acceleration/` | `acceleration/test_*.py`, `benchmark_results.csv`, `bvh_*.png` |
 | Final 1280×720 scene and 48-frame animation | `scenes/final_scene.py`, `render_final.py`, `animate.py` | `test_final_scene.py`, `test_renderer.py`, `renders/` |
+| Photo texture on the wall, uploaded from a phone | `geometry/picture.py`, `phone_upload.py` | `test_picture.py`, `test_phone_upload.py` |
 | 2-minute demo video | — | `renders/demo_video.mp4`, narration in `docs/demo_video_script.md` |
 
 **BVH result:** on 600 spheres × 1000 rays the BVH averaged **0.21 s vs 3.08 s** brute force, a **14.6× speed-up**. It ran 7,784 primitive tests instead of 600,000 (`benchmark_results.csv`).

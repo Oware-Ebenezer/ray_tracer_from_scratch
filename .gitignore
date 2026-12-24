@@ -15,3 +15,6 @@ venv/
 # Render working files (commit the final PNG and animation.mp4, not these)
 renders/preview*.png
 renders/animation/
+
+# Phone uploads (photos and their renders)
+renders/phone/

@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from ray_tracer.camera import Camera
+from ray_tracer.geometry.picture import ImageTexture, PicturePanel, fit_size
 from ray_tracer.geometry.plane import Plane
 from ray_tracer.geometry.sphere import Sphere
 from ray_tracer.materials import Material, PointLight
@@ -53,7 +54,17 @@ MATERIALS = {
                   refractive_index=1.5),
     "djembe": dict(base_color=(0.35, 0.18, 0.08), ambient=0.12, diffuse=0.8,
                    specular=0.25, shininess=25),
+    # Used only when a photo is hung on the wall (--photo). The photo's own colours
+    # replace base_color, so "photo" has no base_color field.
+    "photo": dict(ambient=0.30, diffuse=0.75, specular=0.10, shininess=40),
+    "frame": dict(base_color=(0.22, 0.12, 0.06), ambient=0.12, diffuse=0.7,
+                  specular=0.3, shininess=40),
 }
+
+# The photo hangs on the wall above the brass ball, inside this box (world units).
+PHOTO_CENTER = np.array([1.0, 1.15, -2.995])   # 5 mm in front of the wall (z = -3)
+PHOTO_MAX_SIZE = (1.5, 0.9)                     # (width, height), frame included
+PHOTO_FRAME_WIDTH = 0.05
 
 # Where the camera looks, and its resting position (orbit angle 0).
 LOOK_AT = np.array([0.0, 0.40, -0.9])
@@ -85,8 +96,25 @@ def place_mesh(triangles, offset, material):
     ]
 
 
-def build_final_scene(material_overrides=None, obj_path=DJEMBE_OBJ):
-    """Return (objects, lights) for the final scene."""
+def make_photo_panel(photo, materials):
+    """A framed PicturePanel for `photo` (a file path or an ImageTexture), fitted to its shape."""
+    texture = photo if isinstance(photo, ImageTexture) else ImageTexture.from_file(photo)
+    inner_w, inner_h = fit_size(texture.aspect,
+                                PHOTO_MAX_SIZE[0] - 2 * PHOTO_FRAME_WIDTH,
+                                PHOTO_MAX_SIZE[1] - 2 * PHOTO_FRAME_WIDTH)
+    return PicturePanel(
+        PHOTO_CENTER, right=(1.0, 0.0, 0.0), up=(0.0, 1.0, 0.0),
+        width=inner_w + 2 * PHOTO_FRAME_WIDTH, height=inner_h + 2 * PHOTO_FRAME_WIDTH,
+        texture=texture, material=materials["photo"],
+        frame_width=PHOTO_FRAME_WIDTH, frame_material=materials["frame"],
+    )
+
+
+def build_final_scene(material_overrides=None, obj_path=DJEMBE_OBJ, photo=None):
+    """Return (objects, lights) for the final scene.
+
+    photo -- optional image path or ImageTexture, hung in a frame on the back wall.
+    """
     m = make_materials(material_overrides)
 
     objects = [
@@ -105,6 +133,9 @@ def build_final_scene(material_overrides=None, obj_path=DJEMBE_OBJ):
     ]
 
     objects += place_mesh(load_obj(obj_path), (-0.95, 0.0, -1.55), m["djembe"])
+
+    if photo is not None:
+        objects.append(make_photo_panel(photo, m))
 
     lights = [
         PointLight((-3.0, 3.5, 1.5), color=(1.0, 0.85, 0.65), intensity=0.85),  # warm window sun
