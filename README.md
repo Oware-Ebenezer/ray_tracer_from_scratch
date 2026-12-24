@@ -279,6 +279,7 @@ Reuse these constants rather than adding new tolerances.
 | Regular and jittered supersampling with timings | `sampling.py` | `test_sampling.py`, `sampling_comparison.py`, `renders/sampling_comparison.png`, `renders/sampling_timings.csv` |
 | BVH acceleration with measured speed-up | `acceleration/` | `acceleration/test_*.py`, `benchmark_results.csv`, `bvh_*.png` |
 | Final 1280×720 scene and 48-frame animation | `scenes/final_scene.py`, `render_final.py`, `animate.py` | `test_final_scene.py`, `test_renderer.py`, `renders/` |
+| 2-minute demo video | — | `renders/demo_video.mp4`, narration in `docs/demo_video_script.md` |
 
 **BVH result:** on 600 spheres × 1000 rays the BVH averaged **0.21 s vs 3.08 s** brute force, a **14.6× speed-up**. It ran 7,784 primitive tests instead of 600,000 (`benchmark_results.csv`).
 
