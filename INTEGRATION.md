@@ -5,7 +5,7 @@ This component owns primary-ray generation only. It does not perform intersectio
 ## Public API
 
 ```python
-from raytracer.camera import Camera
+from ray_tracer.camera import Camera
 
 camera = Camera(
     width=1280,
