@@ -10,13 +10,33 @@ A ray tracer written in Python and NumPy. It renders spheres, planes and OBJ tri
 
 ## Contents
 
-1. [Setup](#setup)
-2. [Running the renderer](#running-the-renderer)
-3. [Running the tests](#running-the-tests)
-4. [Project structure](#project-structure)
-5. [Shared conventions and interfaces](#shared-conventions-and-interfaces)
-6. [Features and evidence](#features-and-evidence)
-7. [Contributing](#contributing)
+1. [Quick start](#quick-start)
+2. [Setup](#setup)
+3. [Running the renderer](#running-the-renderer)
+4. [Running the tests](#running-the-tests)
+5. [Project structure](#project-structure)
+6. [Shared conventions and interfaces](#shared-conventions-and-interfaces)
+7. [Features and evidence](#features-and-evidence)
+8. [Contributing](#contributing)
+
+---
+
+## Quick start
+
+On Linux or macOS (Windows commands are under [Setup](#setup)):
+
+```bash
+git clone https://github.com/Oware-Ebenezer/ray_tracer_from_scratch.git
+cd ray_tracer_from_scratch
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest                       # check everything works
+python main.py                         # demo scene -> render.png
+python render_final.py --preview       # final scene, quick look -> renders/preview.png
+```
+
+Open the PNG with any image viewer. Next time, only `cd` into the folder and run `source .venv/bin/activate` before the commands.
 
 ---
 
@@ -47,6 +67,8 @@ pip install -r requirements.txt
 If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or call `.venv\Scripts\python.exe` directly.
 
 Activate the environment every time you open a new terminal. `.venv/` is in `.gitignore`; never commit it.
+
+**FFmpeg (only for the animation video).** `animate.py` uses FFmpeg to join the frames into an MP4. Install it with `sudo apt install ffmpeg` (Ubuntu/Debian), `brew install ffmpeg` (macOS) or `winget install ffmpeg` (Windows). Everything else runs without it.
 
 ---
 
