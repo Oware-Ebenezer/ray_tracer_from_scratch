@@ -106,7 +106,7 @@ The djembe mesh was made by the group: `python tools/make_djembe.py` regenerates
 | Final scene 160×90, 1 sample/pixel, 1 worker | 21.4 s |
 | Final scene 160×90, 1 sample/pixel, 4 workers | 11.7 s |
 | Final scene preview 320×180, 1 sample/pixel, 4 workers | ~50 s |
-| Final scene 1280×720, 4 samples/pixel (estimate) | ~55 min |
+| Final scene 1280×720, 4 samples/pixel, 4 workers | 47 min (2838 s) |
 | 48-frame animation 640×360, 1 sample/pixel (estimate) | ~2.5–3 h |
 
 Iterate at low resolution, and use Google Colab or a faster machine for the final renders if needed.
